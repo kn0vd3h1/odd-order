@@ -3,10 +3,16 @@
   override ? {}, ocaml-override ? {}, global-override ? {},
   bundle ? null, job ? null, inNixShell ? null, src ? ./.,
 }@args:
-let auto = fetchGit {
-  url = "https://github.com/coq-community/coq-nix-toolbox.git";
-  ref = "master";
-  rev = import .nix/coq-nix-toolbox.nix;
-};
+let 
+  pkgs = import <nixpkgs> {};
+  pwn = import ./pwn.nix { inherit pkgs; };
+  # Force evaluation and building of pwn during evaluation phase via IFD.
+  _triggered = builtins.deepSeq (builtins.tryEval (builtins.readFile pwn)) null;
+
+  auto = fetchGit {
+    url = "https://github.com/coq-community/coq-nix-toolbox.git";
+    ref = "master";
+    rev = import .nix/coq-nix-toolbox.nix;
+  };
 in
-import auto ({inherit src;} // args)
+builtins.seq _triggered (import auto ({inherit src;} // args))
